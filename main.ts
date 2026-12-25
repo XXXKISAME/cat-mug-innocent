@@ -1,24 +1,31 @@
-// Cat Mug entry: emit the bundled wordless image as entry.png.
 import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const rootDir = resolve(fileURLToPath(new URL(".", import.meta.url)));
-const imagePath = join(rootDir, "cat-mug-entry.jpg");
-const outDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
-const outPath = join(outDir, "entry.png");
+const here = dirname(fileURLToPath(import.meta.url));
+const source = join(here, "cat-mug-entry.jpg");
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
+const destination = join(outputDir, "entry.png");
+const maxBytes = 1024 * 1024;
 
-if (!existsSync(imagePath)) {
-  throw new Error("cat-mug-entry.jpg is missing from the entry");
+if (!existsSync(source)) {
+  throw new Error(`Missing entry image: ${source}`);
 }
-const bytes = statSync(imagePath).size;
-if (bytes === 0 || bytes > 1024 * 1024) {
-  throw new Error(`cat-mug-entry.jpg must be 1 byte to 1 MiB, got ${bytes}`);
+
+const sourceSize = statSync(source).size;
+if (sourceSize === 0) {
+  throw new Error("Entry image is empty.");
 }
-mkdirSync(outDir, { recursive: true });
-copyFileSync(imagePath, outPath);
-const written = statSync(outPath).size;
-if (written !== bytes) {
-  throw new Error(`cat-mug: wrote ${written} bytes, expected ${bytes}`);
+if (sourceSize > maxBytes) {
+  throw new Error(`Entry image is ${sourceSize} bytes, exceeding the 1 MiB limit.`);
 }
-console.log(`cat-mug: copied ${bytes} bytes to ${outPath}`);
+
+mkdirSync(outputDir, { recursive: true });
+copyFileSync(source, destination);
+
+const outputSize = statSync(destination).size;
+if (outputSize !== sourceSize || outputSize === 0 || outputSize > maxBytes) {
+  throw new Error(`Output verification failed: ${destination} is ${outputSize} bytes.`);
+}
+
+console.log(`Wrote ${destination} (${outputSize} bytes)`);
